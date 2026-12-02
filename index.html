@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#15131b">
+<title>Movie Night Roulette</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:600px;background:#15131b;color:#eee;font:16px system-ui;padding:20px 16px 90px}
+h1,h2{color:#edcb83}
+h1{text-align:center;letter-spacing:3px;font-size:24px}
+button,input,textarea,select{font:inherit;border-radius:10px;padding:12px;border:1px solid #665a48}
+button{background:#edcb83;color:#20170d;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+input,textarea,select{background:#27242e;color:white;width:100%}
+input[type=checkbox]{width:auto}
+canvas{width:100%}
+section,article{background:#24212b;border-radius:14px;padding:15px;margin:12px 0}
+nav{position:fixed;bottom:0;left:0;right:0;background:#201d26;display:flex;justify-content:center;padding:10px 4px;gap:5px}
+nav button{font-size:13px;background:#302a35;color:#edcb83;padding:12px 8px}
+label{display:block;margin:8px 0}
+small{color:#bcb4aa}
+img{width:100px;border-radius:8px;float:left;margin:0 12px 10px 0}
+.wide{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+a{color:#edcb83}
+article{overflow:hidden}
+</style>
+</head>
+
+<body>
+
+<h1>🍿 MOVIE NIGHT</h1>
+<div id="main"></div>
+
+<nav>
+<button onclick="show('roulette')">Roulette</button>
+<button onclick="show('history')">History</button>
+<button onclick="show('favorites')">Favorites</button>
+<button onclick="show('settings')">Settings</button>
+</nav>
+
+<script>
+
+const S=[
+'Hulu','Tubi','Peacock','Prime Video',
+'Netflix','HBO Max','Disney+','Paramount+','STARZ'
+];
+
+const P=[15,73,386,9,8,1899,337,531,43];
+
+const G=[
+'Action','Adventure','Comedy','Horror',
+'Thriller','Sci-Fi','Fantasy','Romance',
+'Drama','Mystery','Animation','Crime',
+'Documentary','Family','Western'
+];
+
+const I=[
+28,12,35,27,53,878,14,10749,
+18,9648,16,80,99,10751,37
+];
+
+let data;
+
+try{
+data=JSON.parse(localStorage.movieNight)||{};
+}catch{
+data={};
+}
+
+data.s??=S.slice();
+data.g??=G.slice();
+data.movies??={};
+
+let a=0,b=0,pick=null,movie=null,busy=false;
+let seen=new Set();
+let tab='roulette';
+
+const main=document.querySelector('#main');
+
+const save=()=>{
+try{
+localStorage.movieNight=JSON.stringify(data);
+}catch{
+alert('Browser storage unavailable; changes may not persist.');
+}
+};
+
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({
+'&':'&amp;',
+'<':'&lt;',
+'>':'&gt;',
+'"':'&quot;',
+"'":'&#39;'
+}[c]));
+
+function show(t){
+
+if(busy)return;
+tab=t;
+
+if(t==='roulette'){
+
+main.innerHTML=`
+<canvas id="w" width="800" height="800"></canvas>
+
+<button class="wide" id="spin" onclick="spin()">
+SPIN BOTH WHEELS
+</button>
+
+<section id="result">
+${pick?esc(pick.s)+' · '+esc(pick.g):
+'Spin to choose tonight’s movie'}
+</section>
+
+<label>
+<input type="checkbox" id="exclude" checked>
+Exclude watched movies
+</label>
+
+<button class="wide" onclick="findMovie()"
+${pick?'':'disabled'} id="find">
+Pick my movie / Pick another
+</button>
+
+<p id="status"></p>
+<div id="movie"></div>
+`;
+
+draw();
+
+if(movie)renderMovie();
+
+}else if(t==='settings'){
+
+main.innerHTML=
+'<h2>Customize wheels</h2>'+
+[['s',S],['g',G]].map(([k,arr])=>
+'<section>'+
+arr.map(n=>`
+<label>
+<input type="checkbox"
+${data[k].includes(n)?'checked':''}
+onchange="toggle('${k}','${n}',this)">
+${n}
+</label>
+`).join('')+'</section>').join('')+
+
+`<button onclick="
+data.s=S.slice();
+data.g=G.slice();
+pick=null;
+movie=null;
+save();
+show('settings')">
+Restore all
+</button>
+
+<h2>TMDB connection</h2>
+
+<small>
+Enter your own TMDB API read access token.
+Stored in this browser and sent to TMDB for API requests.
+US streaming subscriptions and free/ad-supported
+catalogs are searched.
+</small>
+
+<input id="token" type="password"
+value="${esc(data.token)}"
+placeholder="TMDB API read access token">
+
+<button onclick="
+data.token=document.querySelector('#token').value.trim();
+save();
+alert('Token saved')">
+Save token
+</button>
+
+<p>
+<a href="https://www.themoviedb.org/settings/api"
+target="_blank" rel="noopener">
+Get a TMDB API token
+</a>
+</p>`;
+
+}else{
+
+main.innerHTML=`
+<h2>${t==='history'?'Watch history':'Favorites'}</h2>
+`+Object.values(data.movies)
+.filter(m=>t==='history'?m.watched:m.favorite)
+.map(m=>`
+<article>
+<b>${esc(m.title)}</b>
+
+<p>
+TMDB: ${m.vote_average?.toFixed(1)??'—'} / 10
+· Yours: ${m.rating||'—'} / 10
+</p>
+
+<p>${esc(m.review)}</p>
+
+<button onclick="
+movie=data.movies[${m.id}];
+show('roulette')">
+View / edit
+</button>
+</article>
+`).join('');
+
+if(!main.querySelector('article')){
+main.innerHTML+='<p>No movies saved yet.</p>';
+}
+
+}
+
+}
+
+function toggle(k,n,el){
+
+if(!el.checked&&data[k].length===1){
+el.checked=true;
+return;
+}
+
+data[k]=el.checked?
+[...data[k],n]:
+data[k].filter(x=>x!==n);
+
+pick=movie=null;
+a=b=0;
+save();
+
+}
+
+function draw(){
+
+let c=document.querySelector('#w');
+if(!c)return;
+
+let x=c.getContext('2d');
+x.clearRect(0,0,800,800);
+
+function ring(arr,r,q,rot){
+
+arr.forEach((n,i)=>{
+
+let d=2*Math.PI/arr.length;
+let m=-Math.PI/2+i*d+rot;
+
+x.beginPath();
+x.arc(400,400,r,m-d/2,m+d/2);
+x.arc(400,400,q,m+d/2,m-d/2,true);
+x.closePath();
+
+x.fillStyle=[
+'#8c3345',
+'#345e78',
+'#38705b',
+'#66508c',
+'#8a633c'
+][i%5];
+
+x.fill();
+x.strokeStyle='#15131b';
+x.lineWidth=3;
+x.stroke();
+
+x.save();
+
+x.translate(
+400+Math.cos(m)*(r+q)/2,
+400+Math.sin(m)*(r+q)/2
+);
+
+x.rotate(m+(Math.cos(m)<0?Math.PI:0));
+
+x.fillStyle='white';
+x.font='bold 23px system-ui';
+x.textAlign='center';
+x.textBaseline='middle';
+x.fillText(n,0,0,r-q-8);
+x.restore();
+
+});
+
+x.beginPath();
+x.arc(400,400,r,0,Math.PI*2);
+x.strokeStyle='#edcb83';
+x.stroke();
+
+}
+
+ring(data.s,375,235,a);
+ring(data.g,232,55,b);
+
+x.font='48px system-ui';
+x.textAlign='center';
+x.fillText('🍿',400,416);
+
+for(let y of [5,148]){
+
+x.beginPath();
+x.moveTo(380,y);
+x.lineTo(420,y);
+x.lineTo(400,y+45);
+x.fillStyle='#edcb83';
+x.fill();
+
+}
+
+}
+
+function spin(){
+
+if(busy)return;
+
+busy=true;
+
+document.querySelector('#spin').disabled=true;
+document.querySelector('#find').disabled=true;
+
+movie=null;
+
+document.querySelector('#movie').innerHTML='';
+document.querySelector('#status').textContent='';
+
+let i=Math.floor(Math.random()*data.s.length);
+let j=Math.floor(Math.random()*data.g.length);
+
+let tau=Math.PI*2;
+let mod=x=>(x%tau+tau)%tau;
+
+let aa=a,bb=b;
+
+let da=5*tau+mod(-i*tau/data.s.length-a);
+let db=-7*tau-mod(b+j*tau/data.g.length);
+
+let start=performance.now();
+
+function frame(now){
+
+let t=Math.min(1,(now-start)/4000);
+let e=1-(1-t)**4;
+
+a=aa+da*e;
+b=bb+db*e;
+
+draw();
+
+if(t<1){
+
+requestAnimationFrame(frame);
+
+}else{
+
+busy=false;
+
+pick={
+s:data.s[i],
+g:data.g[j]
+};
+
+seen.clear();
+
+document.querySelector('#result').textContent=
+pick.s+' · '+pick.g;
+
+document.querySelector('#spin').disabled=false;
+document.querySelector('#find').disabled=false;
+
+}
+
+}
+
+requestAnimationFrame(frame);
+
+}
+
+async function findMovie(){
+
+if(!pick||busy)return;
+
+if(!data.token){
+
+document.querySelector('#status').textContent=
+'Add your TMDB token in Settings first.';
+
+return;
+
+}
+
+busy=true;
+
+let status=document.querySelector('#status');
+
+status.textContent='Searching TMDB…';
+
+try{
+
+let params=new URLSearchParams({
+
+watch_region:'US',
+
+with_watch_providers:
+P[S.indexOf(pick.s)],
+
+with_genres:
+I[G.indexOf(pick.g)],
+
+with_watch_monetization_types:
+'flatrate|free|ads',
+
+include_adult:'false',
+
+sort_by:'popularity.desc'
+
+});
+
+async function get(page){
+
+let r=await fetch(
+'https://api.themoviedb.org/3/discover/movie?'
++params+'&page='+page,
+{
+headers:{
+Authorization:'Bearer '+data.token
+}
+}
+);
+
+if(!r.ok){
+throw Error('TMDB returned '+r.status);
+}
+
+return r.json();
+
+}
+
+let first=await get(1);
+
+let pool=first.results||[];
+
+let pages=Math.min(first.total_pages||1,500);
+
+if(pages>1){
+
+let nums=[...new Set(
+Array.from({length:4},()=>
+1+Math.floor(Math.random()*pages))
+)].filter(n=>n!==1);
+
+for(let n of nums){
+
+pool.push(...(await get(n)).results);
+
+}
+
+}
+
+pool=pool.filter(m=>
+!seen.has(m.id)&&
+(
+!document.querySelector('#exclude').checked||
+!data.movies[m.id]?.watched
+)
+);
+
+if(!pool.length){
+
+throw Error(
+'No unseen matches in this sample. Try again or change wheels.'
+);
+
+}
+
+movie=pool[Math.floor(Math.random()*pool.length)];
+
+seen.add(movie.id);
+
+renderMovie();
+
+status.textContent=
+'Availability is based on TMDB provider data; verify in your streaming app.';
+
+}catch(e){
+
+status.textContent=e.message;
+
+}finally{
+
+busy=false;
+
+}
+
+}
+
+function renderMovie(){
+
+let m=movie;
+let old=data.movies[m.id]||{};
+
+document.querySelector('#movie').innerHTML=`
+
+<article>
+
+${m.poster_path?`
+<img alt="Movie poster"
+src="https://image.tmdb.org/t/p/w342${esc(m.poster_path)}">
+`:''}
+
+<h2>${esc(m.title)}</h2>
+
+<p>
+${esc(m.release_date?.slice(0,4))}
+· TMDB ★ ${m.vote_average?.toFixed(1)??'—'}/10
+</p>
+
+<p>${esc(m.overview)}</p>
+
+<a href="https://www.themoviedb.org/movie/${m.id}/watch"
+target="_blank" rel="noopener">
+Watch options / movie details
+</a>
+
+<hr>
+
+<label>
+Your rating
+
+<select id="rating">
+
+<option value="0">Not rated</option>
+
+${Array.from({length:10},(_,i)=>`
+<option ${old.rating==i+1?'selected':''}>
+${i+1}
+</option>
+`).join('')}
+
+</select>
+
+</label>
+
+<textarea id="review"
+placeholder="Your review">${esc(old.review)}</textarea>
+
+<label>
+<input id="watched" type="checkbox"
+${old.watched?'checked':''}>
+Watched
+</label>
+
+<label>
+<input id="favorite" type="checkbox"
+${old.favorite?'checked':''}>
+Favorite
+</label>
+
+<button onclick="saveMovie()">
+Save movie
+</button>
+
+<p id="saved"></p>
+
+</article>
+
+`;
+
+}
+
+function saveMovie(){
+
+data.movies[movie.id]={
+
+...movie,
+
+rating:+document.querySelector('#rating').value,
+
+review:document.querySelector('#review').value,
+
+watched:document.querySelector('#watched').checked,
+
+favorite:document.querySelector('#favorite').checked
+
+};
+
+save();
+
+document.querySelector('#saved').textContent=
+'Saved in this browser.';
+
+}
+
+show('roulette');
+
+</script>
+
+<footer>
+<small>
+This product uses the TMDB API but is not endorsed
+or certified by TMDB.
+Streaming data provided through TMDB / JustWatch.
+</small>
+</footer>
+
+</body>
+</html>

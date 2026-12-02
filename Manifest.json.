@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Movie Night Roulette",
+  "short_name": "Movie Night",
+  "description": "Spin the wheels and discover your next movie.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#15131b",
+  "theme_color": "#15131b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

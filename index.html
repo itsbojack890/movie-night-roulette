@@ -174,32 +174,18 @@ show('settings')">
 Restore all
 </button>
 
+
 <h2>TMDB connection</h2>
-
+<section>
+<p style="color:#65d68a;">
+● Automatic connection enabled
+</p>
 <small>
-Enter your own TMDB API read access token.
-Stored in this browser and sent to TMDB for API requests.
-US streaming subscriptions and free/ad-supported
-catalogs are searched.
+No API token required. Movie data is provided
+through our secure Cloudflare backend.
 </small>
+</section>`;
 
-<input id="token" type="password"
-value="${esc(data.token)}"
-placeholder="TMDB API read access token">
-
-<button onclick="
-data.token=document.querySelector('#token').value.trim();
-save();
-alert('Token saved')">
-Save token
-</button>
-
-<p>
-<a href="https://www.themoviedb.org/settings/api"
-target="_blank" rel="noopener">
-Get a TMDB API token
-</a>
-</p>`;
 
 }else{
 

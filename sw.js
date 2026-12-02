@@ -1,10 +1,12 @@
-const CACHE = "movie-night-v1";
+
+const CACHE = "movie-night-v3";
 const FILES = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icon.svg"
+  "./Movie%20Night%20Roullete.png"
 ];
+
 
 self.addEventListener("install", event => {
   event.waitUntil(

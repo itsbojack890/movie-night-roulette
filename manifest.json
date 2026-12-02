@@ -1,3 +1,4 @@
+
 {
   "id": "./",
   "name": "Movie Night Roulette",
@@ -11,9 +12,9 @@
   "theme_color": "#15131b",
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "./Movie%20Night%20Roullete.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

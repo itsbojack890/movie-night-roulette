@@ -617,5 +617,20 @@ Streaming data provided through TMDB / JustWatch.
 </small>
 </footer>
 
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then(registration => {
+        console.log("Movie Night PWA ready");
+      })
+      .catch(error => {
+        console.error("PWA error:", error);
+      });
+  });
+}
+</script>
+
 </body>
 </html>

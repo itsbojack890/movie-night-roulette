@@ -399,14 +399,6 @@ async function findMovie(){
 
 if(!pick||busy)return;
 
-if(!data.token){
-
-document.querySelector('#status').textContent=
-'Add your TMDB token in Settings first.';
-
-return;
-
-}
 
 busy=true;
 

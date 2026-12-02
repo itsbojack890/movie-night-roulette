@@ -427,17 +427,13 @@ sort_by:'popularity.desc'
 
 });
 
-async function get(page){
 
+async function get(page){
 let r=await fetch(
-'https://api.themoviedb.org/3/discover/movie?'
-+params+'&page='+page,
-{
-headers:{
-Authorization:'Bearer '+data.token
-}
-}
+'https://movie-night-api.itsbojack890.workers.dev/discover/movie?'
++params+'&page='+page
 );
+
 
 if(!r.ok){
 throw Error('TMDB returned '+r.status);
